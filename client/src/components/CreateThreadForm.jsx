@@ -23,19 +23,28 @@
 // by a GET /api/threads refetch, and the new thread appears at the top with no reload.
 // ─────────────────────────────────────────────────────────────
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createThread } from "../services/threads.service";
 
 export default function CreateThreadForm() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
-  // TODO: const queryClient = useQueryClient();
-  // TODO: const mutation = useMutation({ mutationFn: createThread, onSuccess, onError });
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: createThread,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["threads"] });
+      setTitle("");
+      setBody("");
+    },
+    onError: () => {},
+  });
 
   function handleSubmit(e) {
     e.preventDefault();
-    // TODO: replace this with mutation.mutate({ title, body })
-    console.log("submit", { title, body });
+    if (mutation.isPending) return;
+    mutation.mutate({ title, body });
   }
 
   return (
@@ -50,9 +59,12 @@ export default function CreateThreadForm() {
         onChange={(e) => setBody(e.target.value)}
         placeholder="What's on your mind?"
       />
-      {/* TODO: disable while mutation.isPending; show "Posting…" as the label */}
-      <button type="submit">Post thread</button>
-      {/* TODO: render <p className="err">{mutation.error.message}</p> when mutation.isError */}
+      <button type="submit" disabled={mutation.isPending}>
+        {mutation.isPending ? "Posting…" : "Post thread"}
+      </button>
+      {mutation.isError && (
+        <p className="err">{mutation.error.message}</p>
+      )}
     </form>
   );
 }
